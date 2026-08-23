@@ -28,6 +28,8 @@ methods for details.
 """
 
 __all__ = [
+    "Scenario",
+    "Scenarios",
     "TestWithScenarios",
     "WithScenarios",
     "__version__",
@@ -43,6 +45,8 @@ __all__ = [
 import unittest
 
 from testscenarios.scenarios import (
+    Scenario,
+    Scenarios,
     apply_scenario,
     apply_scenarios,
     generate_scenarios,

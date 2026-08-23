@@ -16,6 +16,8 @@
 # limitations under that license.
 
 __all__ = [
+    "Scenario",
+    "Scenarios",
     "apply_scenario",
     "apply_scenarios",
     "generate_scenarios",
@@ -25,18 +27,31 @@ __all__ = [
 
 import sys
 import unittest
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from itertools import (
     product,
 )
 from typing import Any
 
+if sys.version_info >= (3, 13):
+    from typing import TypeVar
+else:
+    from typing_extensions import TypeVar
+
 from testtools import iterate_tests
 from testtools.testcase import clone_test_with_new_id
 
-# A scenario is a (name, parameters) pair. The parameter values are injected
-# onto test instances as attributes, so they are intentionally arbitrary.
-Scenario = tuple[str, dict[str, Any]]
+# The type of a scenario's parameters. Bound to a string-keyed mapping so that
+# a TypedDict may be supplied for precise, per-key typing; it defaults to a
+# plain dict so existing, unparameterised usage is unaffected. The values are
+# injected onto test instances as attributes, so they are otherwise arbitrary.
+_P = TypeVar("_P", bound=Mapping[str, object], default=dict[str, Any])
+
+#: A scenario is a ``(name, parameters)`` pair. Parameterise with a TypedDict
+#: -- e.g. ``Scenario[MyParams]`` -- to have the parameters type-checked.
+Scenario = tuple[str, _P]
+#: A list of scenarios, as assigned to a test's ``scenarios`` attribute.
+Scenarios = list[Scenario[_P]]
 
 
 def apply_scenario(scenario: Scenario, test: unittest.TestCase) -> unittest.TestCase:
@@ -57,6 +72,10 @@ def apply_scenario(scenario: Scenario, test: unittest.TestCase) -> unittest.Test
         newtest.shortDescription = lambda: newtest_desc  # type: ignore[method-assign]
     for key, value in parameters.items():
         setattr(newtest, key, value)
+    # Retain the whole parameter mapping so WithScenarios can expose it in a
+    # typed fashion via its ``scenario_params`` property. The per-key setattr
+    # above is preserved for backwards compatibility.
+    newtest._scenario_params = parameters  # type: ignore[attr-defined]
     return newtest
 
 

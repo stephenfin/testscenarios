@@ -152,6 +152,47 @@ class TestTestWithScenarios(testtools.TestCase):
         self.assertTrue(result.wasSuccessful())
         self.assertEqual(2, result.testsRun)
 
+    def test_scenario_params_exposes_parameters(self):
+        seen = []
+
+        class ReferenceTest(self.Implementation):
+            scenarios = [("1", {"foo": 1, "bar": 2}), ("2", {"foo": 3, "bar": 4})]
+
+            def test_check_foo(self):
+                seen.append(dict(self.scenario_params))
+
+        test = ReferenceTest("test_check_foo")
+        test.run(LoggingResult([]))
+        self.assertEqual([{"foo": 1, "bar": 2}, {"foo": 3, "bar": 4}], seen)
+
+    def test_scenario_params_matches_injected_attributes(self):
+        seen = []
+
+        class ReferenceTest(self.Implementation):
+            scenarios = [("1", {"foo": 1, "bar": 2})]
+
+            def test_check_foo(self):
+                seen.append(
+                    (
+                        self.scenario_params["foo"],
+                        self.foo,
+                        self.scenario_params["bar"],
+                        self.bar,
+                    )
+                )
+
+        test = ReferenceTest("test_check_foo")
+        test.run(LoggingResult([]))
+        self.assertEqual([(1, 1, 2, 2)], seen)
+
+    def test_scenario_params_empty_without_scenarios(self):
+        class ReferenceTest(self.Implementation):
+            def test_check_foo(self):
+                pass
+
+        test = ReferenceTest("test_check_foo")
+        self.assertEqual({}, dict(test.scenario_params))
+
     def test_scenarios_attribute_cleared(self):
         class ReferenceTest(self.Implementation):
             scenarios = [("1", {"foo": 1, "bar": 2}), ("2", {"foo": 2, "bar": 4})]

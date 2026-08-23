@@ -20,9 +20,9 @@ __all__ = [
 ]
 
 import unittest
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Generic, cast
 
-from testscenarios.scenarios import Scenario, generate_scenarios
+from testscenarios.scenarios import _P, Scenario, generate_scenarios
 
 # WithScenarios is a mixin that is always combined with unittest.TestCase (and
 # calls up to it via super()). At runtime it must subclass ``object`` so it can
@@ -42,12 +42,29 @@ _doc = """
     """
 
 
-class WithScenarios(_Base):
+class WithScenarios(Generic[_P], _Base):
     __doc__ = (
         """A mixin for TestCase with support for declarative scenarios.
     """
         + _doc
     )
+
+    # The parameters of the scenario applied to this test. Populated by
+    # apply_scenario when the test is multiplied by its scenarios; the
+    # class-level default covers instances that have not been multiplied.
+    _scenario_params: dict[str, Any] = {}
+
+    @property
+    def scenario_params(self) -> _P:
+        """The applied scenario's parameters, as a mapping.
+
+        This exposes the same values that are also injected as individual
+        attributes on the test. When the class is parameterised with a
+        ``TypedDict`` -- e.g. ``class MyTest(WithScenarios[MyParams])`` --
+        access is typed precisely, so ``self.scenario_params['foo']`` is
+        checked and inferred without any per-attribute annotations.
+        """
+        return cast(_P, self._scenario_params)
 
     def _get_scenarios(self) -> list[Scenario] | None:
         return getattr(self, "scenarios", None)
@@ -79,7 +96,7 @@ class WithScenarios(_Base):
             return super().run(result)
 
 
-class TestWithScenarios(WithScenarios, unittest.TestCase):
+class TestWithScenarios(WithScenarios[_P], unittest.TestCase):
     __doc__ = (
         """Unittest TestCase with support for declarative scenarios.
     """
